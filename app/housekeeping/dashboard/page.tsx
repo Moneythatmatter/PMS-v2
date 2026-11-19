@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -19,6 +19,7 @@ import { Card, CardHeader } from "@/components/ui/Card";
 import { ModulePageShell } from "@/components/pms";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { useHousekeeping } from "@/components/housekeeping/HousekeepingContext";
+import { HkDashboardSkeleton } from "@/components/housekeeping/HkSkeletons";
 import { cn } from "@/lib/utils";
 
 const quickLinks = [
@@ -90,7 +91,18 @@ export default function HousekeepingDashboard() {
     publicAreas,
     loading,
     apiConnected,
+    ensureLoaded,
   } = useHousekeeping();
+
+  useEffect(() => {
+    void ensureLoaded([
+      "rooms",
+      "guestRequests",
+      "inventory",
+      "laundry",
+      "publicAreas",
+    ]);
+  }, [ensureLoaded]);
 
   const stats = useMemo(() => {
     const dirty = rooms.filter((r) => r.status === "Dirty").length;
@@ -232,7 +244,7 @@ export default function HousekeepingDashboard() {
       wrapChildren={false}
     >
       {loading ? (
-        <p className="py-12 text-center text-sm text-slate-500">Loading housekeeping…</p>
+        <HkDashboardSkeleton />
       ) : (
         <div className="min-w-0 space-y-4 sm:space-y-6 lg:space-y-8">
           <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 lg:gap-6">

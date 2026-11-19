@@ -23,6 +23,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useHousekeeping } from "@/components/housekeeping/HousekeepingContext";
+import { HkListPageSkeleton, HkTableSkeleton } from "@/components/housekeeping/HkSkeletons";
 import type {
   HKLaundryJob,
   HKLaundryLineItem,
@@ -403,8 +404,19 @@ function KPICard({
 }
 
 export function GuestLaundryView() {
-  const { laundryJobs, addLaundryJob, updateLaundryStatus, cancelLaundryJob, settleLaundryJob } =
-    useHousekeeping();
+  const {
+    laundryJobs,
+    loading,
+    ensureLoaded,
+    addLaundryJob,
+    updateLaundryStatus,
+    cancelLaundryJob,
+    settleLaundryJob,
+  } = useHousekeeping();
+
+  useEffect(() => {
+    void ensureLoaded(["laundry"]);
+  }, [ensureLoaded]);
 
   const guestJobs = useMemo(
     () => laundryJobs.filter((j) => j.type === "Guest"),
@@ -938,6 +950,10 @@ export function GuestLaundryView() {
         </div>
       </div>
 
+      {loading ? (
+        <HkListPageSkeleton kpiCount={4} rows={6} columns={6} />
+      ) : (
+        <>
       {/* KPIs */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KPICard
@@ -1204,6 +1220,8 @@ export function GuestLaundryView() {
           </table>
         </div>
       </div>
+        </>
+      )}
 
       {/* Create order drawer */}
       <Drawer
@@ -1266,9 +1284,7 @@ export function GuestLaundryView() {
             </div>
 
             {catalogLoading ? (
-              <p className="py-6 text-center text-sm text-slate-400">
-                Loading items from master…
-              </p>
+              <HkTableSkeleton rows={4} columns={3} />
             ) : catalogItems.length === 0 ? (
               <p className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 No laundry items in the database yet. Add them under{" "}

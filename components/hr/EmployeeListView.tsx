@@ -24,6 +24,7 @@ import {
 import { DropdownSelect } from "@/components/ui/DropdownSelect";
 import { ModulePageShell } from "@/components/pms";
 import { EmployeeStatusBadge } from "@/components/hr/shared/EmployeeStatusBadge";
+import { HrListPageSkeleton } from "@/components/hr/shared/HrSkeletons";
 import {
   hrEmployeeService,
   hrDepartmentService,
@@ -519,6 +520,10 @@ export function EmployeeListView() {
         />
       }
     >
+      {loading ? (
+        <HrListPageSkeleton kpiCount={4} rows={6} columns={6} />
+      ) : (
+        <>
       <ListSummaryCards
         stats={summaryStats}
         activeFilterId={activeQuickFilter}
@@ -779,6 +784,8 @@ export function EmployeeListView() {
           </>
         )}
       </section>
+        </>
+      )}
     </ModulePageShell>
   );
 }

@@ -35,6 +35,7 @@ import {
 import { ModulePageShell } from "@/components/pms";
 import { Button, Drawer, Modal } from "@/components/ui";
 import { HREmployeeCell } from "@/components/hr/shared/HREmployeeCell";
+import { HrBone } from "@/components/hr/shared/HrSkeletons";
 import { usePropertyOptional } from "@/components/platform/PropertyProvider";
 import { hrPayrollService } from "@/services/human-resources";
 import { mapAuditFromApi, mapPayrollFromApi } from "@/lib/hr/api-mappers";
@@ -1228,7 +1229,27 @@ export function ProcessPayrollView() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
-                <tr><td colSpan={9} className="px-4 py-10 text-center text-slate-500">Loading payroll…</td></tr>
+                Array.from({ length: 6 }, (_, i) => (
+                  <tr key={i} aria-busy="true">
+                    <td className="px-3 py-3.5"><HrBone className="mx-auto h-4 w-4" /></td>
+                    <td className="px-3 py-3.5">
+                      <div className="flex items-center gap-2">
+                        <HrBone className="h-9 w-9 rounded-xl" />
+                        <div className="space-y-1.5">
+                          <HrBone className="h-3.5 w-28" />
+                          <HrBone className="h-2.5 w-16" />
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3.5"><HrBone className="ml-auto h-3.5 w-14" /></td>
+                    <td className="px-3 py-3.5"><HrBone className="ml-auto h-3.5 w-14" /></td>
+                    <td className="px-3 py-3.5"><HrBone className="ml-auto h-3.5 w-16" /></td>
+                    <td className="px-3 py-3.5"><HrBone className="ml-auto h-3.5 w-20" /></td>
+                    <td className="px-3 py-3.5"><HrBone className="h-5 w-16 rounded-full" /></td>
+                    <td className="px-3 py-3.5"><HrBone className="h-4 w-12" /></td>
+                    <td className="px-3 py-3.5"><HrBone className="ml-auto h-4 w-8" /></td>
+                  </tr>
+                ))
               ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="px-4 py-12 text-center">

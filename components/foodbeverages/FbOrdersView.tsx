@@ -257,6 +257,11 @@ export function FbOrdersView() {
       openTableEntry(table, "settle");
       return;
     }
+    // Blank / Available must start a fresh order — never reopen a settled ticket.
+    if (table.status === "Available") {
+      openTableEntry({ ...table, openOrderId: null, openBillId: null }, "new");
+      return;
+    }
     if (
       table.status === "Occupied" ||
       table.status === "Reserved" ||

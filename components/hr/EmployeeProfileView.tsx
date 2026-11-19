@@ -59,6 +59,7 @@ import {
   hrComplaintService,
 } from "@/services/human-resources";
 import { mapEmployeeFromApi } from "@/lib/hr/api-mappers";
+import { HrProfileSkeleton } from "@/components/hr/shared/HrSkeletons";
 import { EmployeeAttendanceGrid } from "@/components/hr/shared/EmployeeAttendanceGrid";
 import { EmployeeLeaveTab } from "@/components/hr/shared/EmployeeLeaveTab";
 import { EmployeePayrollTab } from "@/components/hr/shared/EmployeePayrollTab";
@@ -513,6 +514,7 @@ interface ActivityLogItem {
 export function EmployeeProfileView({ initialEmpId }: { initialEmpId?: string }) {
   const [employees, setEmployees] = useState<EmployeeItem[]>([]);
   const [selectedEmpId, setSelectedEmpId] = useState<string | null>(initialEmpId ?? null);
+  const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<ProfileTab>("overview");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
@@ -617,14 +619,24 @@ export function EmployeeProfileView({ initialEmpId }: { initialEmpId?: string })
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     void (async () => {
-      const mapped = await reloadEmployees();
-      if (initialEmpId) {
-        setSelectedEmpId(initialEmpId);
-      } else if (mapped[0]) {
-        setSelectedEmpId(mapped[0].id);
+      setLoading(true);
+      try {
+        const mapped = await reloadEmployees();
+        if (cancelled) return;
+        if (initialEmpId) {
+          setSelectedEmpId(initialEmpId);
+        } else if (mapped[0]) {
+          setSelectedEmpId(mapped[0].id);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
+    return () => {
+      cancelled = true;
+    };
   }, [initialEmpId, reloadEmployees]);
 
   // Active Selected Employee
@@ -1054,7 +1066,7 @@ export function EmployeeProfileView({ initialEmpId }: { initialEmpId?: string })
   return (
     <ModulePageShell
       eyebrow="Human Resource / Employees"
-      title={employee ? "" : "Employee profile"}
+      title={employee || loading ? "" : "Employee profile"}
       aboveTable={
         employee ? (
           <EmployeeProfileHeader employee={employee} weeklyOffText={activeWeeklyOff} />
@@ -1063,7 +1075,7 @@ export function EmployeeProfileView({ initialEmpId }: { initialEmpId?: string })
       breadcrumbs={[
         { label: "Human Resource", href: "/human-resources/dashboard" },
         { label: "Employees", href: "/human-resources/employees/list" },
-        { label: employee?.name ?? "Profile" },
+        { label: loading ? "Loading…" : employee?.name ?? "Profile" },
       ]}
       toast={toastMessage}
       onDismissToast={() => setToastMessage(null)}
@@ -1162,9 +1174,11 @@ export function EmployeeProfileView({ initialEmpId }: { initialEmpId?: string })
       }
     >
       {/* ─────────────────────────────────────────────────────────────
-          NO EMPLOYEE SELECTED STATE
+          LOADING / NO EMPLOYEE SELECTED STATE
       ───────────────────────────────────────────────────────────── */}
-      {!employee ? (
+      {loading ? (
+        <HrProfileSkeleton />
+      ) : !employee ? (
         <div className="flex min-h-[440px] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6 sm:p-10 text-center shadow-xs">
           <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
             <Users className="h-7 w-7 text-emerald-700" />

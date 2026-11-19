@@ -13,6 +13,7 @@ import { TextInput, SelectInput, FormField, TextAreaInput } from "@/components/f
 import { getSmartStaffRecommendation } from "@/components/housekeeping/HousekeepingActions";
 import { OperationsToolbar, OperationsFilterDrawer } from "@/components/housekeeping/OperationsToolbar";
 import { CreateCleaningTaskForm } from "@/components/housekeeping/CreateCleaningTaskForm";
+import { HkCardListSkeleton, HkTableSkeleton } from "@/components/housekeeping/HkSkeletons";
 import { hkGuestRequestService } from "@/services/housekeeping";
 import {
   formatGuestRequestTypeLabel,
@@ -79,6 +80,8 @@ export function HousekeepingRequestsView() {
     requests,
     staff,
     rooms,
+    loading,
+    ensureLoaded,
     addHKRequest,
     assignHKRequest,
     completeHKRequest,
@@ -86,6 +89,10 @@ export function HousekeepingRequestsView() {
     currentUsername,
     refreshFromApi,
   } = useHousekeeping();
+
+  useEffect(() => {
+    void ensureLoaded(["guestRequests", "staff", "rooms"]);
+  }, [ensureLoaded]);
 
   const [cleaningFrom, setCleaningFrom] = useState<GuestRequestDto | null>(null);
   const [foRooms, setFoRooms] = useState<RoomDto[]>([]);
@@ -138,7 +145,7 @@ export function HousekeepingRequestsView() {
         notes: laundryNotes.trim() || undefined,
       });
       setLaundryFrom(null);
-      await refreshFromApi();
+      await refreshFromApi(["guestRequests", "laundry"]);
     } catch (e) {
       setReviewError(errorMessage(e, "Could not create the laundry job."));
     } finally {
@@ -155,7 +162,7 @@ export function HousekeepingRequestsView() {
         notes: declineReason.trim() ? `Declined: ${declineReason.trim()}` : "Declined by staff",
       });
       setDeclineFrom(null);
-      await refreshFromApi();
+      await refreshFromApi(["guestRequests"]);
     } catch (e) {
       setReviewError(errorMessage(e, "Could not decline the request."));
     } finally {
@@ -586,7 +593,9 @@ export function HousekeepingRequestsView() {
 
       {/* Mobile cards */}
       <div className="space-y-3 md:hidden">
-        {filteredRequests.length === 0 ? (
+        {loading ? (
+          <HkCardListSkeleton cards={4} />
+        ) : filteredRequests.length === 0 ? (
           <p className="py-8 text-center text-sm text-slate-500">No requests match your filters.</p>
         ) : (
           filteredRequests.map((req) => {
@@ -698,7 +707,11 @@ export function HousekeepingRequestsView() {
       </div>
 
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm md:block">
+      <div className="hidden md:block">
+        {loading ? (
+          <HkTableSkeleton rows={6} columns={6} />
+        ) : (
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-400 border-b border-slate-200">
             <tr>
@@ -825,6 +838,8 @@ export function HousekeepingRequestsView() {
             })}
           </tbody>
         </table>
+      </div>
+        )}
       </div>
 
       {/* Drawer: Create New Guest Request */}
@@ -1318,7 +1333,7 @@ export function HousekeepingRequestsView() {
             lockedRoomLabel={cleaningFrom.roomNo}
             onCreated={() => {
               setCleaningFrom(null);
-              void refreshFromApi();
+              void refreshFromApi(["guestRequests", "rooms"]);
             }}
           />
         )}

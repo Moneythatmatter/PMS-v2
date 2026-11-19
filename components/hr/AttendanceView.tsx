@@ -13,6 +13,7 @@ import { ModulePageShell } from "@/components/pms";
 import { Button, Drawer, Modal, StatusBadge } from "@/components/ui";
 import { AttendanceStatsCards } from "@/components/hr/shared/AttendanceStatsCards";
 import { HREmployeeCell } from "@/components/hr/shared/HREmployeeCell";
+import { HrListPageSkeleton } from "@/components/hr/shared/HrSkeletons";
 import { HrSearchFilterToolbar } from "@/components/hr/shared/HrSearchFilterToolbar";
 import { ReportExportModal } from "@/components/shared/ReportExportModal";
 import {
@@ -135,8 +136,10 @@ export function AttendanceView() {
   const [activeHoliday, setActiveHoliday] = useState<{ name: string; category: string } | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(todayIsoDate);
+  const [loading, setLoading] = useState(true);
 
   const loadAttendance = async (date = selectedDate) => {
+    setLoading(true);
     try {
       const [recordRows, empRows, holidays] = await Promise.all([
         hrAttendanceService.getDaily(date).catch(() => []),
@@ -179,6 +182,8 @@ export function AttendanceView() {
       setRecords([]);
       setEmployees([]);
       setActiveHoliday(null);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -603,6 +608,10 @@ export function AttendanceView() {
         </div>
       }
     >
+      {loading ? (
+        <HrListPageSkeleton kpiCount={4} rows={8} columns={6} />
+      ) : (
+        <>
       <AttendanceStatsCards
         metrics={metrics}
         onFilterStatus={handleStatFilter}
@@ -749,6 +758,8 @@ export function AttendanceView() {
           </div>
         ))}
       </div>
+        </>
+      )}
 
       {/* ─────────────────────────────────────────────────────────────
           MODAL: MANUAL PUNCH-IN / PUNCH-OUT MODAL (Functioning)

@@ -13,6 +13,7 @@ import {
   taskStatusTone,
 } from "@/components/housekeeping/taskUtils";
 import { CleaningTaskDetailPanel } from "@/components/housekeeping/CleaningTaskDetailPanel";
+import { HkTableSkeleton } from "@/components/housekeeping/HkSkeletons";
 import { OperationsFilterDrawer, OperationsToolbar } from "@/components/housekeeping/OperationsToolbar";
 import { Button } from "@/components/ui/Button";
 import { Drawer } from "@/components/frontoffice/ui/Drawer";
@@ -181,7 +182,7 @@ export default function AllCleaningTasksPage() {
 
       <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
         {loading ? (
-          <p className="py-12 text-center text-sm text-slate-500">Loading…</p>
+          <HkTableSkeleton rows={8} columns={6} />
         ) : rows.length === 0 ? (
           <div className="py-12 text-center">
             <ListTodo className="mx-auto h-10 w-10 text-slate-300" />

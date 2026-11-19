@@ -47,11 +47,13 @@ export default function DamageReportsPage() {
     updateDamageStatus,
     apiConnected,
     currentUsername,
+    ensureLoaded,
   } = useHousekeeping();
 
   useEffect(() => {
     setIsMounted(true);
-  }, []);
+    void ensureLoaded(["damageReports"]);
+  }, [ensureLoaded]);
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");

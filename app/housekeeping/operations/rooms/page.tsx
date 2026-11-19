@@ -10,6 +10,7 @@ import { findRoomByKey, roomApiId, roomKey } from "@/components/housekeeping/roo
 import { isActiveTask } from "@/components/housekeeping/taskUtils";
 import { CreateCleaningTaskForm } from "@/components/housekeeping/CreateCleaningTaskForm";
 import { CleaningTaskDetailPanel } from "@/components/housekeeping/CleaningTaskDetailPanel";
+import { HkRoomBoardSkeleton } from "@/components/housekeeping/HkSkeletons";
 import { floors } from "@/app/data/frontoffice/constants";
 import {
   countHkStatusFilter,
@@ -132,11 +133,13 @@ export default function RoomStatusOperations() {
   const {
     rooms,
     checklists,
+    loading,
+    ensureLoaded,
+    refreshFromApi,
     pauseCleaning,
     resumeCleaning,
     completeCleaning,
     changeRoomStatus,
-    refreshFromApi,
   } = useHousekeeping();
 
   const [tasks, setTasks] = useState<HKTask[]>([]);
@@ -151,6 +154,7 @@ export default function RoomStatusOperations() {
   const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([]);
 
   useEffect(() => {
+    void ensureLoaded(["rooms", "checklists"]);
     void hkTaskService
       .list()
       .then(setTasks)
@@ -159,12 +163,15 @@ export default function RoomStatusOperations() {
       .list()
       .then(setFoRooms)
       .catch(() => setFoRooms([]));
-  }, []);
+  }, [ensureLoaded]);
 
   const reloadTasks = async () => {
-    const taskList = await hkTaskService.list();
+    // Board only needs tasks + rooms — never boot laundry/inventory/etc.
+    const [taskList] = await Promise.all([
+      hkTaskService.list().catch(() => [] as HKTask[]),
+      refreshFromApi(["rooms"]),
+    ]);
     setTasks(taskList);
-    await refreshFromApi();
   };
 
   const activeTaskByRoom = useMemo(() => {
@@ -419,6 +426,10 @@ export default function RoomStatusOperations() {
         }
       />
 
+      {loading ? (
+        <HkRoomBoardSkeleton floors={2} roomsPerFloor={8} />
+      ) : (
+        <>
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <FOSearchToolbar
           search={search}
@@ -507,6 +518,8 @@ export default function RoomStatusOperations() {
             </section>
           ))}
         </div>
+      )}
+        </>
       )}
 
       <Drawer

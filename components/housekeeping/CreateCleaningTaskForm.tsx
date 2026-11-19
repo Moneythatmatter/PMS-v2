@@ -288,7 +288,7 @@ export function CreateCleaningTaskForm({
     setCreating(startNow ? "start" : "create");
     setError(null);
     try {
-      const task = await hkTaskService.create({
+      const payload = {
         roomId: (fromGuestRequest
           ? sourceGuestRequest!.roomId
           : roomId
@@ -301,31 +301,28 @@ export function CreateCleaningTaskForm({
         priority: priority as HKTask["priority"],
         notes: notes.trim() || undefined,
         scheduledDate: todayIso(),
-      });
+      } as const;
 
-      let result = task;
-      let assigned = false;
-      if (assignees.length) {
-        try {
-          result = await hkTaskService.assign(task.id, assignees);
-          assigned = true;
-        } catch (e) {
-          window.alert(
-            `Task created, but assigning staff failed: ${
-              e instanceof Error ? e.message : "unknown error"
-            }. Assign it from the task details.`,
-          );
-        }
-      }
-      if (startNow && assigned) {
-        try {
-          result = await hkTaskService.start(task.id);
-        } catch (e) {
-          window.alert(
-            `Task created and assigned, but starting cleaning failed: ${
-              e instanceof Error ? e.message : "unknown error"
-            }. Start it from the task details.`,
-          );
+      let result: HKTask;
+      if (startNow) {
+        // One round-trip: create + assign + start (avoids slow sequential calls).
+        result = await hkTaskService.createAndStart({
+          ...payload,
+          assignedStaffIds: assignees,
+        });
+      } else {
+        const task = await hkTaskService.create(payload);
+        result = task;
+        if (assignees.length) {
+          try {
+            result = await hkTaskService.assign(task.id, assignees);
+          } catch (e) {
+            window.alert(
+              `Task created, but assigning staff failed: ${
+                e instanceof Error ? e.message : "unknown error"
+              }. Assign it from the task details.`,
+            );
+          }
         }
       }
 

@@ -26,6 +26,7 @@ import {
 import { ModulePageShell } from "@/components/pms";
 import { Button, Drawer, Modal, StatusBadge } from "@/components/ui";
 import { HREmployeeCell } from "@/components/hr/shared/HREmployeeCell";
+import { HrListPageSkeleton } from "@/components/hr/shared/HrSkeletons";
 import { HrSearchFilterToolbar } from "@/components/hr/shared/HrSearchFilterToolbar";
 import { ReportExportModal } from "@/components/shared/ReportExportModal";
 import {
@@ -648,6 +649,10 @@ export function OvertimeManagementView() {
         </div>
       }
     >
+      {loading ? (
+        <HrListPageSkeleton kpiCount={4} rows={6} columns={6} />
+      ) : (
+        <>
       <ListSummaryCards
         stats={summaryStats}
         className="mb-5"
@@ -871,6 +876,8 @@ export function OvertimeManagementView() {
           </div>
         ))}
       </div>
+        </>
+      )}
 
       {/* ─────────────────────────────────────────────────────────────
           SIDE DRAWER: OVERTIME REVIEW, MODIFICATION & APPROVAL WORKFLOW

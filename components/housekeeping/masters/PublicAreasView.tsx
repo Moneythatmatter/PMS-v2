@@ -21,6 +21,7 @@ import {
   StatMiniCard,
   TextInput,
 } from "@/components/frontoffice/ui";
+import { HkListPageSkeleton } from "@/components/housekeeping/HkSkeletons";
 
 function formatUpdatedAt(value?: string) {
   if (!value) return "—";
@@ -166,7 +167,7 @@ export function PublicAreasView() {
     }
   };
 
-  if (loading) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (loading) return <HkListPageSkeleton kpiCount={3} rows={5} columns={5} />;
   if (error) return <p className="text-sm text-red-600">{error}</p>;
 
   return (

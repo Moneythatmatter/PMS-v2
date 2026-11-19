@@ -29,6 +29,7 @@ import {
 import { ModulePageShell } from "@/components/pms";
 import { Button, Drawer, Modal, StatusBadge } from "@/components/ui";
 import { HREmployeeCell } from "@/components/hr/shared/HREmployeeCell";
+import { HrListPageSkeleton } from "@/components/hr/shared/HrSkeletons";
 import { HrSearchFilterToolbar } from "@/components/hr/shared/HrSearchFilterToolbar";
 import { ReportExportModal } from "@/components/shared/ReportExportModal";
 import {
@@ -215,7 +216,9 @@ export function LeaveManagementView() {
   const [viewMode, setViewMode] = useState<"table" | "calendar">("table");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const loadApplications = async () => {
+    setLoading(true);
     try {
       const [rows, empRows, leaveTypeRows, deptRows, desigRows] = await Promise.all([
         hrLeaveApplicationService.list().catch(() => []),
@@ -295,6 +298,8 @@ export function LeaveManagementView() {
       setToastMessage(e instanceof Error ? e.message : "Failed to load leave applications");
       setApplications([]);
       setEmployees([]);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -817,6 +822,10 @@ export function LeaveManagementView() {
         </div>
       }
     >
+      {loading ? (
+        <HrListPageSkeleton kpiCount={4} rows={6} columns={6} />
+      ) : (
+        <>
       {/* Department staffing risk — compact inline strip */}
       {departmentStaffingRisk.length > 0 && (
         <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs shadow-2xs">
@@ -1156,6 +1165,8 @@ export function LeaveManagementView() {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* ─────────────────────────────────────────────────────────────

@@ -23,6 +23,7 @@ import { formatShortDateTime } from "@/components/housekeeping/detailParts";
 import { StaffAvatarStack } from "@/components/housekeeping/StaffMultiSelect";
 import { taskAssigneeNames } from "@/components/housekeeping/taskUtils";
 import { CreateCleaningTaskForm } from "@/components/housekeeping/CreateCleaningTaskForm";
+import { HkCardListSkeleton, HkToolbarSkeleton } from "@/components/housekeeping/HkSkeletons";
 import {
   AlertTriangle,
   BedDouble,
@@ -248,7 +249,7 @@ function statusPillClass(tone: ReturnType<typeof taskStatusTone>) {
 }
 
 export default function RoomCleaningOperations() {
-  const { rooms: hkRooms } = useHousekeeping();
+  const { rooms: hkRooms, ensureLoaded } = useHousekeeping();
   const [tasks, setTasks] = useState<HKTask[]>([]);
   const [guestRequests, setGuestRequests] = useState<GuestRequestDto[]>([]);
   const [foRooms, setFoRooms] = useState<RoomDto[]>([]);
@@ -279,6 +280,7 @@ export default function RoomCleaningOperations() {
     let cancelled = false;
     (async () => {
       try {
+        await ensureLoaded(["rooms"]);
         const [taskList, requestList, roomList] = await Promise.all([
           hkTaskService.list(),
           hkGuestRequestService.list("?requestType=CLEANING"),
@@ -301,7 +303,7 @@ export default function RoomCleaningOperations() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [ensureLoaded]);
 
   const activeTasks = useMemo(() => tasks.filter(isCurrentTask), [tasks]);
 
@@ -542,7 +544,10 @@ export default function RoomCleaningOperations() {
       </div>
 
       {loading ? (
-        <p className="text-center text-sm text-slate-500 py-12">Loading…</p>
+        <div className="space-y-4">
+          <HkToolbarSkeleton />
+          <HkCardListSkeleton cards={6} />
+        </div>
       ) : filteredTasks.length + visibleDirtyRooms.length + visibleRequests.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/80 p-10 text-center">
           <Sparkles className="mx-auto h-10 w-10 text-slate-300" />

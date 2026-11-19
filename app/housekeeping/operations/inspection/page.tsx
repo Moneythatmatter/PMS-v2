@@ -32,6 +32,7 @@ import {
   SelectInput,
 } from "@/components/frontoffice/ui";
 import { OperationsToolbar, OperationsFilterDrawer } from "@/components/housekeeping/OperationsToolbar";
+import { HkCardListSkeleton } from "@/components/housekeeping/HkSkeletons";
 import { hkTaskService } from "@/services/housekeeping";
 import type { HKTask } from "@/components/housekeeping/HousekeepingTypes";
 import {
@@ -63,6 +64,7 @@ export default function RoomInspection() {
     currentUsername,
     currentUserRole,
     setRole,
+    ensureLoaded,
     refreshFromApi,
     apiConnected,
   } = useHousekeeping();
@@ -70,11 +72,14 @@ export default function RoomInspection() {
   const [tasks, setTasks] = useState<HKTask[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const reloadInspectionData = async () => {
+  const reloadInspectionData = async (force = false) => {
+    setLoading(true);
     try {
+      // Only rooms + history + tasks — never laundry/inventory/etc.
+      if (force) await refreshFromApi(["rooms", "history"]);
+      else await ensureLoaded(["rooms", "history"]);
       const taskList = await hkTaskService.list();
       setTasks(taskList);
-      await refreshFromApi();
     } catch {
       setTasks([]);
     } finally {
@@ -83,7 +88,7 @@ export default function RoomInspection() {
   };
 
   useEffect(() => {
-    void reloadInspectionData();
+    void reloadInspectionData(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -472,7 +477,7 @@ export default function RoomInspection() {
       await inspectRoom(roomNo, true, signatureName.trim() || "Supervisor", remarks || "", qualityScore);
     } catch (e) {
       setSubmitting(false);
-      await reloadInspectionData();
+      await reloadInspectionData(true);
       setToast({
         message: `Could not pass Room ${roomNo}: ${e instanceof Error ? e.message : "request failed"}`,
         variant: "error",
@@ -487,7 +492,7 @@ export default function RoomInspection() {
       return copy;
     });
 
-    await reloadInspectionData();
+    await reloadInspectionData(true);
     setSubmitting(false);
 
     setToast({ message: `Room ${roomNo} inspection passed — room is now available for sale.`, variant: "success" });
@@ -510,7 +515,7 @@ export default function RoomInspection() {
       await inspectRoom(roomNo, false, signatureName.trim() || "Supervisor", remarks, qualityScore);
     } catch (e) {
       setSubmitting(false);
-      await reloadInspectionData();
+      await reloadInspectionData(true);
       setToast({
         message: `Could not reject Room ${roomNo}: ${e instanceof Error ? e.message : "request failed"}`,
         variant: "error",
@@ -525,7 +530,7 @@ export default function RoomInspection() {
       return copy;
     });
 
-    await reloadInspectionData();
+    await reloadInspectionData(true);
     setSubmitting(false);
 
     setToast({ message: `Room ${roomNo} inspection rejected and returned to housekeeper cleaning queue.`, variant: "success" });
@@ -746,9 +751,7 @@ export default function RoomInspection() {
             </div>
 
             {loading ? (
-              <div className="rounded-xl border border-dashed border-slate-200 bg-white py-12 px-4 text-center">
-                <p className="text-sm text-slate-500">Loading inspection queue…</p>
-              </div>
+              <HkCardListSkeleton cards={5} />
             ) : filteredQueue.length === 0 ? (
               <div className="rounded-xl border border-dashed border-slate-200 bg-white py-12 px-4 text-center">
                 <ClipboardList className="h-10 w-10 text-slate-300 mx-auto mb-3" />

@@ -23,6 +23,7 @@ import {
 import { ModulePageShell } from "@/components/pms";
 import { Button, Drawer, Modal, StatusBadge } from "@/components/ui";
 import { HRKPICard } from "@/components/hr/shared/HRKPICard";
+import { HrListPageSkeleton } from "@/components/hr/shared/HrSkeletons";
 import { hrHolidayService } from "@/services/human-resources";
 import { mapHolidayFromApi, mapHolidayToApi } from "@/lib/hr/api-mappers";
 import { normalizeToIsoDate } from "@/lib/hr/report-export";
@@ -319,6 +320,10 @@ export function HolidayCalendarMasterView() {
         </Button>
       }
     >
+      {loading ? (
+        <HrListPageSkeleton kpiCount={4} rows={6} columns={6} />
+      ) : (
+        <>
       {/* ─────────────────────────────────────────────────────────────
           SECTION 1: REUSABLE KPI DASHBOARD CARDS
       ───────────────────────────────────────────────────────────── */}
@@ -462,13 +467,7 @@ export function HolidayCalendarMasterView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={7} className="py-8 text-center text-slate-500 text-xs">
-                    Loading holidays…
-                  </td>
-                </tr>
-              ) : filteredHolidays.length > 0 ? (
+              {filteredHolidays.length > 0 ? (
                 filteredHolidays.map((h) => (
                   <tr
                     key={h.id}
@@ -637,6 +636,8 @@ export function HolidayCalendarMasterView() {
           </div>
         ))}
       </div>
+        </>
+      )}
 
       {/* ─────────────────────────────────────────────────────────────
           MODAL: ADD / EDIT HOLIDAY

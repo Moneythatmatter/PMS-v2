@@ -1,6 +1,13 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import type {
   HKRoom,
   HKPublicArea,
@@ -42,8 +49,43 @@ import {
   hkStaffService,
   hkChecklistService,
   hkShiftService,
-  hkDashboardService,
 } from "@/services/housekeeping";
+
+/** Data slices the HK provider can load. Pages should request only what they need. */
+export type HkDataScope =
+  | "rooms"
+  | "publicAreas"
+  | "inventory"
+  | "laundry"
+  | "damageReports"
+  | "requisitions"
+  | "history"
+  | "guestRequests"
+  | "lostFound"
+  | "staff"
+  | "checklists"
+  | "shifts";
+
+export const HK_ALL_SCOPES: HkDataScope[] = [
+  "rooms",
+  "publicAreas",
+  "inventory",
+  "laundry",
+  "damageReports",
+  "requisitions",
+  "history",
+  "guestRequests",
+  "lostFound",
+  "staff",
+  "checklists",
+  "shifts",
+];
+
+/**
+ * Shared boot for every HK route: rooms only.
+ * Pages must `ensureLoaded([...])` for laundry, damage, staff, history, etc.
+ */
+const HK_BOOTSTRAP_SCOPES: HkDataScope[] = ["rooms"];
 
 interface HousekeepingContextType {
   rooms: HKRoom[];
@@ -62,7 +104,13 @@ interface HousekeepingContextType {
   currentUsername: string;
   loading: boolean;
   apiConnected: boolean;
-  refreshFromApi: () => Promise<void>;
+  /**
+   * Refetch specific scopes only. Never pass every module unless you truly need a full reset
+   * (use `HK_ALL_SCOPES` explicitly). Concurrent identical calls are deduped.
+   */
+  refreshFromApi: (scopes: HkDataScope[]) => Promise<void>;
+  /** Fetch only missing scopes — safe to call on every page mount. */
+  ensureLoaded: (scopes: HkDataScope[]) => Promise<void>;
   setRooms: React.Dispatch<React.SetStateAction<HKRoom[]>>;
   setStaff: React.Dispatch<React.SetStateAction<HKStaff[]>>;
   setChecklists: React.Dispatch<React.SetStateAction<HKChecklistTemplate[]>>;
@@ -144,6 +192,8 @@ export function HousekeepingProvider({ children }: { children: React.ReactNode }
 
   const [loading, setLoading] = useState(true);
   const [apiConnected, setApiConnected] = useState(false);
+  const loadedScopesRef = useRef<Set<HkDataScope>>(new Set());
+  const inflightRef = useRef<Map<string, Promise<void>>>(new Map());
 
   const roleToUsername = (role: string) =>
     role === "Housekeeper"
@@ -169,79 +219,117 @@ export function HousekeepingProvider({ children }: { children: React.ReactNode }
     setStaff([]);
     setChecklists([]);
     setShifts([]);
+    loadedScopesRef.current.clear();
   };
 
-  const refreshFromApi = async () => {
-    setLoading(true);
-    try {
-      const settled = await Promise.allSettled([
-        hkDashboardService.get(),
-        hkRoomService.list(),
-        hkPublicAreaService.list(),
-        hkInventoryService.list(),
-        hkLaundryService.list(),
-        hkDamageService.list(),
-        hkRequisitionService.list(),
-        hkHistoryService.list(),
-        hkGuestRequestService.list(),
-        hkLostFoundService.list(),
-        hkStaffService.list(),
-        hkChecklistService.list(),
-        hkShiftService.list(),
-      ]);
-
-      const value = <T,>(i: number, fallback: T): T => {
-        const r = settled[i];
-        return r.status === "fulfilled" ? (r.value as T) : fallback;
-      };
-
-      const anyOk = settled.some((r) => r.status === "fulfilled");
-      if (!anyOk) {
-        throw new Error("All housekeeping API calls failed");
-      }
-
-      const apiRooms = value<HKRoom[]>(1, []);
-      setRooms(apiRooms.map((r) => normalizeHkRoom(r)));
-      setPublicAreas(value(2, []));
-      setInventory(value(3, []));
-      setLaundryJobs(value<HKLaundryJob[]>(4, []));
-      setDamageReports(
-        value<import("./damageReportUtils").DamageReportDto[]>(5, []).map(
-          normalizeDamageReport,
-        ),
-      );
-      setRequisitions(value(6, []));
-      setHistory(value(7, []));
-      setRequests(
-        value<import("./guestRequestUtils").GuestRequestDto[]>(8, []).map(
-          normalizeGuestRequest,
-        ),
-      );
-      setLostFound(
-        value<import("./lostFoundItemUtils").LostFoundItemDto[]>(9, []).map(
-          normalizeLostFoundItem,
-        ),
-      );
-      setStaff(value(10, []));
-      setChecklists(value(11, []));
-      setShifts(value(12, []));
-      setApiConnected(true);
-    } catch (e) {
-      console.warn("[HK] API unavailable", e);
-      setApiConnected(false);
-      applyEmptyState();
-    } finally {
-      setLoading(false);
+  const refreshFromApi = useCallback(async (scopes: HkDataScope[]) => {
+    const wanted = [...new Set((scopes ?? []).filter(Boolean))];
+    if (!wanted.length) {
+      console.warn("[HK] refreshFromApi called with no scopes — ignored");
+      return;
     }
-  };
+
+    const key = wanted.slice().sort().join(",");
+    const existing = inflightRef.current.get(key);
+    if (existing) {
+      await existing;
+      return;
+    }
+
+    const run = (async () => {
+      const showGlobalLoading = loadedScopesRef.current.size === 0;
+      if (showGlobalLoading) setLoading(true);
+      try {
+        const jobs = wanted.map(async (scope) => {
+          switch (scope) {
+            case "rooms": {
+              const rows = await hkRoomService.list();
+              setRooms(rows.map((r) => normalizeHkRoom(r)));
+              break;
+            }
+            case "publicAreas":
+              setPublicAreas(await hkPublicAreaService.list());
+              break;
+            case "inventory":
+              setInventory(await hkInventoryService.list());
+              break;
+            case "laundry":
+              setLaundryJobs(await hkLaundryService.list());
+              break;
+            case "damageReports": {
+              const rows = await hkDamageService.list();
+              setDamageReports(rows.map(normalizeDamageReport));
+              break;
+            }
+            case "requisitions":
+              setRequisitions(await hkRequisitionService.list());
+              break;
+            case "history":
+              setHistory(await hkHistoryService.list());
+              break;
+            case "guestRequests": {
+              const rows = await hkGuestRequestService.list();
+              setRequests(rows.map(normalizeGuestRequest));
+              break;
+            }
+            case "lostFound": {
+              const rows = await hkLostFoundService.list();
+              setLostFound(rows.map(normalizeLostFoundItem));
+              break;
+            }
+            case "staff":
+              setStaff(await hkStaffService.list());
+              break;
+            case "checklists":
+              setChecklists(await hkChecklistService.list());
+              break;
+            case "shifts":
+              setShifts(await hkShiftService.list());
+              break;
+            default:
+              break;
+          }
+          loadedScopesRef.current.add(scope);
+        });
+
+        const settled = await Promise.allSettled(jobs);
+        const anyOk = settled.some((r) => r.status === "fulfilled");
+        if (!anyOk) throw new Error("All housekeeping API calls failed");
+        setApiConnected(true);
+      } catch (e) {
+        console.warn("[HK] API unavailable", e);
+        setApiConnected(false);
+        if (wanted.length >= HK_ALL_SCOPES.length) applyEmptyState();
+      } finally {
+        if (showGlobalLoading) setLoading(false);
+        inflightRef.current.delete(key);
+      }
+    })();
+
+    inflightRef.current.set(key, run);
+    await run;
+  }, []);
+
+  const ensureLoaded = useCallback(
+    async (scopes: HkDataScope[]) => {
+      // Wait for any in-flight bootstrap/refresh first so we don't double-fetch.
+      const pending = [...inflightRef.current.values()];
+      if (pending.length) await Promise.all(pending);
+
+      const missing = scopes.filter((s) => !loadedScopesRef.current.has(s));
+      if (!missing.length) return;
+      await refreshFromApi(missing);
+    },
+    [refreshFromApi],
+  );
 
   useEffect(() => {
     const role = "Executive Housekeeper";
     setCurrentUserRole(role);
     setCurrentUsername(roleToUsername(role));
-    void refreshFromApi();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    // Boot only core slices — pages call ensureLoaded for laundry/damage/etc.
+    void refreshFromApi(HK_BOOTSTRAP_SCOPES);
+  }, [refreshFromApi]);
 
   // Group dispatchers for the moved actions
   const dispatchers: actions.HousekeepingDispatchers = {
@@ -479,6 +567,7 @@ export function HousekeepingProvider({ children }: { children: React.ReactNode }
         loading,
         apiConnected,
         refreshFromApi,
+        ensureLoaded,
         setRooms,
         setStaff,
         setChecklists,

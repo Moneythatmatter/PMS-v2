@@ -42,11 +42,18 @@ const SAMPLE_COURIER_SHIPMENTS = [
 
 export function LostFoundView() {
   const [isMounted, setIsMounted] = useState(false);
-  const { lostFound, addLostFoundItem, returnLostFound, apiConnected } = useHousekeeping();
+  const {
+    lostFound,
+    addLostFoundItem,
+    returnLostFound,
+    apiConnected,
+    ensureLoaded,
+  } = useHousekeeping();
 
   useEffect(() => {
     setIsMounted(true);
-  }, []);
+    void ensureLoaded(["lostFound"]);
+  }, [ensureLoaded]);
 
   const [activeTab, setActiveTab] = useState<"found" | "lost" | "courier" | "retention">("found");
 

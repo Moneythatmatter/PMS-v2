@@ -75,6 +75,10 @@ export const hkTaskService = {
     api.get<HKTask>(hkPath(`/tasks/room/${encodeURIComponent(roomId)}/active`)),
   create: (body: Partial<HKTask> & { roomId: string }) =>
     api.post<HKTask>(hkPath("/tasks"), body),
+  /** Create + assign + start in one request (HK Console Create & Start). */
+  createAndStart: (
+    body: Partial<HKTask> & { roomId: string; assignedStaffIds: string[] },
+  ) => api.post<HKTask>(hkPath("/tasks/create-and-start"), body),
   assign: (id: string, assignedStaffIds: string[]) =>
     api.post<HKTask>(hkPath(`/tasks/${id}/assign`), { assignedStaffIds }),
   start: (id: string) => api.post<HKTask>(hkPath(`/tasks/${id}/start`), {}),

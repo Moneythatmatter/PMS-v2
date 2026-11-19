@@ -20,6 +20,7 @@ import {
   TextInput,
 } from "@/components/frontoffice/ui";
 import { toast } from "@/components/ui/toast";
+import { HkListPageSkeleton } from "@/components/housekeeping/HkSkeletons";
 
 function formatUpdatedAt(value?: string) {
   if (!value) return "—";
@@ -162,7 +163,7 @@ export function LaundryItemsMasterView() {
     }
   };
 
-  if (loading) return <p className="text-sm text-slate-500">Loading…</p>;
+  if (loading) return <HkListPageSkeleton kpiCount={3} rows={5} columns={5} />;
 
   return (
     <div className="space-y-5">

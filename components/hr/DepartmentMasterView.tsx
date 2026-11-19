@@ -24,6 +24,7 @@ import {
 import { ModulePageShell } from "@/components/pms";
 import { Button, Drawer, Modal, StatusBadge } from "@/components/ui";
 import { HRKPICard } from "@/components/hr/shared/HRKPICard";
+import { HrListPageSkeleton } from "@/components/hr/shared/HrSkeletons";
 import { hrDepartmentService } from "@/services/human-resources";
 import { mapDepartmentFromApi, mapDepartmentToApi } from "@/lib/hr/api-mappers";
 
@@ -248,6 +249,10 @@ export function DepartmentMasterView() {
         </Button>
       }
     >
+      {loading ? (
+        <HrListPageSkeleton kpiCount={4} rows={6} columns={6} />
+      ) : (
+        <>
       {/* ─────────────────────────────────────────────────────────────
           SECTION 1: REUSABLE KPI DASHBOARD CARDS
       ───────────────────────────────────────────────────────────── */}
@@ -520,6 +525,8 @@ export function DepartmentMasterView() {
           </div>
         ))}
       </div>
+        </>
+      )}
 
       {/* ─────────────────────────────────────────────────────────────
           MODAL: ADD / EDIT DEPARTMENT

@@ -53,6 +53,7 @@ import {
   StatMiniCard,
 } from "@/components/frontoffice/ui";
 import { OperationsToolbar, OperationsFilterDrawer } from "@/components/housekeeping/OperationsToolbar";
+import { HkCardListSkeleton, HkKpiCardsSkeleton } from "@/components/housekeeping/HkSkeletons";
 import { HKPublicArea, HKPublicAreaChecklistItem } from "@/app/data/housekeeping";
 import { hkPublicAreaService } from "@/services/housekeeping";
 import { useHrHousekeepers, type HrHousekeeper } from "@/components/housekeeping/useHrHousekeepers";
@@ -115,6 +116,8 @@ export default function PublicAreaCleaning() {
     publicAreas,
     staff,
     checklists,
+    loading,
+    ensureLoaded,
     currentUserRole,
     currentUsername,
     setRole,
@@ -128,6 +131,10 @@ export default function PublicAreaCleaning() {
     updatePublicArea,
     deletePublicArea,
   } = useHousekeeping();
+
+  useEffect(() => {
+    void ensureLoaded(["publicAreas", "staff", "checklists"]);
+  }, [ensureLoaded]);
 
   // Search & Filter State
   const [search, setSearch] = useState("");
@@ -848,7 +855,13 @@ export default function PublicAreaCleaning() {
       {/* Main Layout Area: Grid + Right Alerts Panel */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-4">
         {/* Left 3 Columns: Filters + Cards Grid */}
-        <div className="space-y-6 xl:col-span-3">{filteredAreas.length === 0 ? (
+        <div className="space-y-6 xl:col-span-3">
+          {loading ? (
+            <div className="space-y-4">
+              <HkKpiCardsSkeleton count={4} />
+              <HkCardListSkeleton cards={6} />
+            </div>
+          ) : filteredAreas.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center shadow-sm">
               <ClipboardList className="h-10 w-10 text-slate-300 mx-auto mb-3" />
               <h3 className="font-semibold text-slate-800 text-sm">No Public Areas Found</h3>
