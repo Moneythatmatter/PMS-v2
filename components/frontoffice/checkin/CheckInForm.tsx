@@ -957,18 +957,12 @@ export function CheckInForm() {
       ["state", "State / Province"],
       ["country", "Country"],
       ["pincode", "Pincode / Zip"],
-      ["idProofType", "ID Proof Type"],
-      ["idNumber", "ID Document Number"],
     ];
 
     const missingIdentity = identityFields.filter(
       ([key]) => !String(guestDetails[key] || "").trim(),
     );
     const missingLabels = missingIdentity.map(([, label]) => label);
-
-    if (!idFile && !lockedIdentityFields.idNumber) {
-      missingLabels.push("Upload ID Document");
-    }
     if (checkInMode === "walkin" && !walkIn.roomType) missingLabels.push("Room Type");
     if (checkInMode === "walkin" && walkInRate <= 0) missingLabels.push("Rate per Night");
     if (!String(roomForApi || "").trim()) missingLabels.push("Assigned Room Number");

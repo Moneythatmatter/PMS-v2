@@ -10,6 +10,7 @@ import {
   Calendar,
   CalendarPlus,
   CreditCard,
+  Download,
   ExternalLink,
   FileText,
   Hash,
@@ -62,6 +63,11 @@ import {
 } from "@/lib/check-in-navigation";
 import { isNoShowEligible } from "@/lib/reservation-dates";
 import { printBookingDetail } from "./bookingPrintUtils";
+import { downloadGuestRegistrationCardPdf } from "./guestRegistrationCardDocument";
+import {
+  downloadReservationConfirmationPdf,
+  hotelFromProperty,
+} from "./reservationConfirmationDocument";
 import { ReservationStatusBadge } from "./ReservationStatusBadge";
 
 const ALL_BOOKINGS_HREF = "/frontoffice/reservation/all-bookings";
@@ -237,12 +243,16 @@ function Tile({
 export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const propertyCtx = usePropertyOptional();
   const propertyName = propertyCtx?.property?.name ?? "IMPACT PMS";
+  const confirmationHotel = useMemo(
+    () => hotelFromProperty(propertyCtx?.property ?? null),
+    [propertyCtx?.property],
+  );
 
   const [booking, setBooking] = useState<ReservationBooking | null>(null);
   const [guests, setGuests] = useState<GuestLink[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [confirm, setConfirm] = useState<"cancel" | "no-show" | null>(null);
+  const [confirm, setConfirm] = useState<"cancel" | "no-show" | "confirm-reservation" | null>(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<{ message: string; variant: "success" | "error" } | null>(null);
   const [folio, setFolio] = useState<FolioListItem | null>(null);
@@ -310,8 +320,45 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     };
   }, [bookingId, reloadKey]);
 
+  const handleDownloadConfirmation = () => {
+    if (!booking) return;
+    if (!downloadReservationConfirmationPdf(booking, confirmationHotel)) {
+      setToast({ message: "Could not generate confirmation PDF.", variant: "error" });
+    }
+  };
+
+  const handleDownloadRegistrationCard = () => {
+    if (!booking) return;
+    if (!downloadGuestRegistrationCardPdf(booking, confirmationHotel)) {
+      setToast({ message: "Could not generate registration card PDF.", variant: "error" });
+    }
+  };
+
   const runStatusChange = async () => {
     if (!booking || !confirm) return;
+    if (confirm === "confirm-reservation") {
+      setSaving(true);
+      try {
+        const updated = await reservationService.update(booking.id, { status: "Confirmed" });
+        setBooking(updated);
+        downloadReservationConfirmationPdf(updated, confirmationHotel);
+        setToast({
+          message: "Reservation confirmed. Confirmation PDF downloaded.",
+          variant: "success",
+        });
+        setReloadKey((k) => k + 1);
+      } catch (e) {
+        setToast({
+          message: e instanceof Error ? e.message : "Failed to confirm reservation",
+          variant: "error",
+        });
+      } finally {
+        setSaving(false);
+        setConfirm(null);
+      }
+      return;
+    }
+
     const status = confirm === "cancel" ? ("Cancelled" as const) : ("No Show" as const);
     setSaving(true);
     try {
@@ -357,9 +404,19 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
   const canAddCharge = !isClosed && folioOpen;
   const canAddPayment = !isVoided && (!isClosed || balanceDue > 0);
   const isReserved = !isClosed && !isInHouse;
+  const canDownloadDocuments =
+    !isVoided && booking.status !== "Cancelled" && booking.status !== "No Show";
   const editReservationHref = `/frontoffice/reservation/new?bookingId=${encodeURIComponent(booking.id)}`;
 
   const actions: BookingAction[] = [
+    booking.status === "Reserved" && {
+      key: "confirm",
+      label: "Confirm Reservation",
+      hint: "Mark as confirmed and download confirmation slip",
+      icon: FileText,
+      onClick: () => setConfirm("confirm-reservation"),
+      tone: "primary",
+    },
     isInHouse && {
       key: "check-out",
       label: "Check Out",
@@ -385,7 +442,7 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
     },
     !isClosed && {
       key: "extend",
-      label: "Extend Stay",
+      label: "Amend Stay",
       hint: `Currently checks out ${booking.checkOut}`,
       icon: CalendarPlus,
       onClick: () => setDrawer("extend"),
@@ -505,6 +562,16 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         </div>
 
         <div className="flex flex-wrap gap-2">
+          {canDownloadDocuments && (
+            <>
+              <Button variant="outline" className="gap-1.5" onClick={handleDownloadConfirmation}>
+                <Download className="h-3.5 w-3.5" /> Confirmation PDF
+              </Button>
+              <Button variant="outline" className="gap-1.5" onClick={handleDownloadRegistrationCard}>
+                <FileText className="h-3.5 w-3.5" /> Registration Card
+              </Button>
+            </>
+          )}
           <Button
             variant="outline"
             className="gap-1.5"
@@ -849,14 +916,28 @@ export function BookingDetailPage({ bookingId }: { bookingId: string }) {
         onClose={() => setConfirm(null)}
         onConfirm={() => void runStatusChange()}
         loading={saving}
-        title={confirm === "cancel" ? "Cancel Reservation" : "Mark as No Show"}
+        title={
+          confirm === "cancel"
+            ? "Cancel Reservation"
+            : confirm === "confirm-reservation"
+              ? "Confirm Reservation"
+              : "Mark as No Show"
+        }
         message={
           confirm === "cancel"
             ? `Are you sure you want to cancel booking ${displayBookingNo(booking)} for ${booking.guestName ?? "this guest"}? This action cannot be undone.`
-            : `Guest did not arrive for booking ${displayBookingNo(booking)}. The reservation will be marked as No Show and the room will be released.`
+            : confirm === "confirm-reservation"
+              ? `Confirm booking ${displayBookingNo(booking)} for ${booking.guestName ?? "this guest"}? Status will be set to Confirmed and the confirmation slip will download as PDF.`
+              : `Guest did not arrive for booking ${displayBookingNo(booking)}. The reservation will be marked as No Show and the room will be released.`
         }
-        confirmLabel={confirm === "cancel" ? "Cancel Booking" : "Mark No Show"}
-        variant="danger"
+        confirmLabel={
+          confirm === "cancel"
+            ? "Cancel Booking"
+            : confirm === "confirm-reservation"
+              ? "Confirm & Download PDF"
+              : "Mark No Show"
+        }
+        variant={confirm === "confirm-reservation" ? "primary" : "danger"}
       />
 
       {drawer === "transfer" && (

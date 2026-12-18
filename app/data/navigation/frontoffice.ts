@@ -14,7 +14,7 @@ export const frontOfficeNavItems: ModuleNavItem[] = [
   { label: "Payments", href: "/frontoffice/payments", icon: "credit-card" },
   { label: "Company Bills", href: "/frontoffice/company-bills", icon: "receipt" },
   { label: "Room Transfer", href: "/frontoffice/room-transfer", icon: "arrow-right-left" },
-  { label: "Extend Stay", href: "/frontoffice/extend-stay", icon: "calendar-plus" },
+  { label: "Amend Stay", href: "/frontoffice/extend-stay", icon: "calendar-plus" },
   {
     label: "Cashier",
     href: "/frontoffice/cashier/session",

@@ -170,7 +170,11 @@ export function SearchSelect({
   };
 
   return (
-    <div ref={containerRef} className={cn("relative w-full", className)}>
+    <div
+      ref={containerRef}
+      className={cn("relative w-full", className)}
+      data-search-select-open={showDropdown ? "true" : undefined}
+    >
       {label && <label className="mb-1 block text-xs font-semibold text-slate-700">{label}</label>}
       <div className="relative w-full">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 pointer-events-none" />
@@ -189,9 +193,15 @@ export function SearchSelect({
             setIsOpen(true);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && canCommitCustom) {
+            if (e.key !== "Enter") return;
+            if (canCommitCustom) {
               e.preventDefault();
               commitCustom(trimmedQuery);
+              return;
+            }
+            if (isOpen) {
+              e.preventDefault();
+              setIsOpen(false);
             }
           }}
           placeholder={placeholder}
@@ -205,6 +215,7 @@ export function SearchSelect({
         {showClear && (
           <button
             type="button"
+            tabIndex={-1}
             aria-label="Clear selection"
             onMouseDown={(e) => e.preventDefault()}
             onClick={handleClear}

@@ -1,6 +1,9 @@
 export type ReportId =
   | "arrival"
+  | "expected-arrival"
   | "departure"
+  | "expected-departure"
+  | "in-house"
   | "occupancy"
   | "revenue"
   | "cashier"
@@ -118,6 +121,112 @@ export const arrivalReport: ReportDefinition = {
     { key: "roomType", header: "Type" },
     { key: "eta", header: "ETA" },
     { key: "source", header: "Source" },
+    { key: "status", header: "Status" },
+  ],
+  rows: [],
+  charts: [],
+};
+
+export const expectedArrivalReport: ReportDefinition = {
+  id: "expected-arrival",
+  title: "Expected Arrival Report",
+  description: "Guests scheduled to arrive in the period who are not yet checked in.",
+  searchPlaceholder: "Search guest, booking, room, or phone…",
+  filterOptions: [
+    { id: "all", label: "All" },
+    { id: "Confirmed", label: "Confirmed" },
+    { id: "Reserved", label: "Reserved" },
+    { id: "Pending", label: "Pending" },
+  ],
+  sortOptions: [
+    { value: "guest", label: "Guest A–Z" },
+    { value: "room", label: "Room" },
+    { value: "checkin", label: "Arrival date" },
+  ],
+  stats: [],
+  columns: [
+    { key: "guestName", header: "Guest" },
+    { key: "phone", header: "Phone" },
+    { key: "bookingId", header: "Booking" },
+    { key: "roomNo", header: "Room" },
+    { key: "roomType", header: "Type" },
+    { key: "checkIn", header: "Arrival" },
+    { key: "checkOut", header: "Departure" },
+    { key: "nights", header: "Nights" },
+    { key: "adults", header: "Adults" },
+    { key: "source", header: "Source" },
+    { key: "tariffPlan", header: "Tariff" },
+    { key: "status", header: "Status" },
+  ],
+  rows: [],
+  charts: [],
+};
+
+export const expectedDepartureReport: ReportDefinition = {
+  id: "expected-departure",
+  title: "Expected Departure Report",
+  description: "In-house guests scheduled to depart in the selected period.",
+  searchPlaceholder: "Search guest, booking, room, or phone…",
+  filterOptions: [
+    { id: "all", label: "All" },
+    { id: "Checked In", label: "Checked In" },
+    { id: "In-House", label: "In-House" },
+  ],
+  sortOptions: [
+    { value: "guest", label: "Guest A–Z" },
+    { value: "checkout", label: "Departure date" },
+    { value: "balance-desc", label: "Balance high–low" },
+  ],
+  stats: [],
+  columns: [
+    { key: "guestName", header: "Guest" },
+    { key: "phone", header: "Phone" },
+    { key: "bookingId", header: "Booking" },
+    { key: "roomNo", header: "Room" },
+    { key: "roomType", header: "Type" },
+    { key: "checkIn", header: "Arrival" },
+    { key: "checkOut", header: "Departure" },
+    { key: "nights", header: "Nights" },
+    { key: "balance", header: "Balance", format: "currency" },
+    { key: "paymentMode", header: "Payment" },
+    { key: "companyName", header: "Company" },
+    { key: "status", header: "Status" },
+  ],
+  rows: [],
+  charts: [],
+};
+
+export const inHouseGuestReport: ReportDefinition = {
+  id: "in-house",
+  title: "In-House Guest Report",
+  description: "Guests currently in-house whose stay overlaps the selected period.",
+  searchPlaceholder: "Search guest, booking, room, or company…",
+  filterOptions: [
+    { id: "all", label: "All" },
+    { id: "Checked In", label: "Checked In" },
+    { id: "In-House", label: "In-House" },
+    { id: "Individual", label: "Individual" },
+    { id: "Company", label: "Company" },
+  ],
+  sortOptions: [
+    { value: "guest", label: "Guest A–Z" },
+    { value: "room", label: "Room" },
+    { value: "checkout", label: "Departure date" },
+  ],
+  stats: [],
+  columns: [
+    { key: "guestName", header: "Guest" },
+    { key: "phone", header: "Phone" },
+    { key: "bookingId", header: "Booking" },
+    { key: "roomNo", header: "Room" },
+    { key: "roomType", header: "Type" },
+    { key: "checkIn", header: "Arrived" },
+    { key: "checkOut", header: "Departure" },
+    { key: "nights", header: "Nights" },
+    { key: "adults", header: "Adults" },
+    { key: "children", header: "Children" },
+    { key: "companyName", header: "Company" },
+    { key: "balance", header: "Balance", format: "currency" },
     { key: "status", header: "Status" },
   ],
   rows: [],
@@ -368,7 +477,10 @@ export const taxReport: ReportDefinition = {
 
 export const reportDefinitions: Record<ReportId, ReportDefinition> = {
   arrival: arrivalReport,
+  "expected-arrival": expectedArrivalReport,
   departure: departureReport,
+  "expected-departure": expectedDepartureReport,
+  "in-house": inHouseGuestReport,
   occupancy: occupancyReport,
   revenue: revenueReport,
   cashier: cashierReport,

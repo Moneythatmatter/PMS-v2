@@ -61,7 +61,7 @@ export function BookingExtendStayDrawer({
     <Drawer
       open
       onClose={onClose}
-      title="Extend Stay"
+      title="Amend Stay"
       description={`${booking.guestName ?? "Guest"} · Room ${booking.roomNo || "TBA"}`}
       width="sm"
       footer={
@@ -74,7 +74,7 @@ export function BookingExtendStayDrawer({
             onClick={() => void handleSubmit()}
             disabled={submitting || extraNights <= 0}
           >
-            {submitting ? "Extending…" : "Extend Stay"}
+            {submitting ? "Amending…" : "Amend Stay"}
           </Button>
         </>
       }

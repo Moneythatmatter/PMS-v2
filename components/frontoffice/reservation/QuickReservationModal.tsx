@@ -38,6 +38,11 @@ import { findGuestByEmail, findGuestByMobile } from "@/components/frontoffice/gu
 import { formatINR } from "@/components/frontoffice/ui";
 import { checkInHref } from "@/lib/check-in-navigation";
 import { cn } from "@/lib/utils";
+import { usePropertyOptional } from "@/components/platform/PropertyProvider";
+import {
+  downloadReservationConfirmationPdf,
+  hotelFromProperty,
+} from "./reservationConfirmationDocument";
 
 export type QuickReservationDraft = {
   room: string;
@@ -103,6 +108,8 @@ function QuickReservationDialog({
   onCreated,
 }: QuickReservationModalProps & { draft: QuickReservationDraft }) {
   const router = useRouter();
+  const propertyCtx = usePropertyOptional();
+  const confirmationHotel = hotelFromProperty(propertyCtx?.property ?? null);
   const nights = draft.days.length;
 
   const [plans, setPlans] = useState<TariffPlanMaster[]>([]);
@@ -128,6 +135,8 @@ function QuickReservationDialog({
   const [advance, setAdvance] = useState("");
   const [paymentMode, setPaymentMode] = useState("");
   const [externalRef, setExternalRef] = useState("");
+
+  const [rateOverride, setRateOverride] = useState<number | null>(null);
 
   const [saving, setSaving] = useState<SaveAction | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -183,7 +192,8 @@ function QuickReservationDialog({
   const activePlanKey = planKey || planOptions[0]?.key || "";
   const activePlan = planOptions.find((p) => p.key === activePlanKey);
   const typeBaseRate = roomTypes.find((t) => t.name === draft.type)?.baseRate ?? 0;
-  const roomRate = activePlan?.rate || typeBaseRate;
+  const defaultRoomRate = activePlan?.rate || typeBaseRate;
+  const roomRate = rateOverride !== null ? rateOverride : defaultRoomRate;
   const totalAmount = roomRate * nights;
   const activeMealPlan = mealPlan || activePlan?.mealPlan || "EP";
   const advanceAmount = Math.max(0, Number(advance) || 0);
@@ -234,6 +244,7 @@ function QuickReservationDialog({
         return setError(`${matchedGuest.name} already has a profile with this phone or email — use that profile.`);
       }
     }
+    if (roomRate <= 0) return setError("Enter a valid rate per night.");
     if (advanceAmount > 0) {
       if (!paymentMode) return setError("Select a payment mode for the deposit.");
       if (needsRef && !externalRef.trim()) return setError(`Enter the ${paymentMode} reference for the deposit.`);
@@ -287,6 +298,9 @@ function QuickReservationDialog({
           router.push(checkInHref(booking));
         }
         return;
+      }
+      if (action === "reserve" && status === "Confirmed") {
+        downloadReservationConfirmationPdf(booking, confirmationHotel);
       }
       onCreated(booking);
     } catch (e) {
@@ -361,7 +375,26 @@ function QuickReservationDialog({
             </label>
             <div className="ml-auto text-right">
               <p className="text-2xl font-bold tabular-nums text-emerald-700">{formatINR(totalAmount)}</p>
-              <p className="text-xs text-slate-500">({formatINR(roomRate)} / night)</p>
+              <label className="mt-1 flex items-center justify-end gap-1.5 text-xs text-slate-500">
+                <span>Rate / night</span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1}
+                  value={roomRate > 0 ? roomRate : ""}
+                  placeholder={defaultRoomRate > 0 ? String(defaultRoomRate) : "0"}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (raw === "") setRateOverride(null);
+                    else setRateOverride(Math.max(0, Number(raw) || 0));
+                  }}
+                  className={cn(
+                    lineCls,
+                    "w-24 text-right font-semibold tabular-nums text-slate-800",
+                  )}
+                  aria-label="Rate per night"
+                />
+              </label>
             </div>
           </div>
 
@@ -394,6 +427,7 @@ function QuickReservationDialog({
               onChange={(v) => {
                 setPlanKey(v);
                 setMealPlan("");
+                setRateOverride(null);
               }}
               className="col-span-2 sm:col-span-1"
             >

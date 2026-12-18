@@ -280,7 +280,7 @@ export function GuestDetailsSection({
         />
       </FormField>
 
-      <FormField label="ID Proof Type" required error={errors?.idProofType}>
+      <FormField label="ID Proof Type" error={errors?.idProofType}>
         <SearchSelect
           options={idProofOptions}
           selectedId={guestDetails.idProofType || null}
@@ -293,7 +293,7 @@ export function GuestDetailsSection({
         />
       </FormField>
 
-      <FormField label="ID Document Number" required error={errors?.idNumber}>
+      <FormField label="ID Document Number" error={errors?.idNumber}>
         <TextInput
           className={fieldClass("idNumber")}
           placeholder="e.g. Aadhar / Passport No"
@@ -312,7 +312,6 @@ export function GuestDetailsSection({
       {onFileUpload && !idOnFile && (
         <FormField
           label="Upload ID Document"
-          required
           error={fileError ?? errors?.idFile}
         >
           <div className="flex flex-wrap items-center gap-2">

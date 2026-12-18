@@ -324,6 +324,16 @@ export function NewReservationForm() {
           country: booking.country ?? "",
           pincode: booking.pincode ?? "",
         }));
+        const stayNights = nightsBetween(
+          booking.checkIn?.slice(0, 10) ?? "",
+          booking.checkOut?.slice(0, 10) ?? "",
+        );
+        const loadedRate =
+          booking.roomRate ??
+          (stayNights > 0 && booking.totalAmount
+            ? Math.round(booking.totalAmount / stayNights)
+            : null);
+        setRateOverride(loadedRate != null && loadedRate > 0 ? loadedRate : null);
       } catch (e) {
         if (!cancelled) {
           setEditLoadError(e instanceof Error ? e.message : "Failed to load booking");
@@ -501,6 +511,8 @@ export function NewReservationForm() {
     };
   }, [form.checkIn, form.checkOut]);
 
+  const [rateOverride, setRateOverride] = useState<number | null>(null);
+
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<string | null>(null);
   const [toastVariant, setToastVariant] = useState<"success" | "error">("success");
@@ -512,11 +524,13 @@ export function NewReservationForm() {
     [form.checkIn, form.checkOut],
   );
 
-  const roomRate = useMemo(() => {
+  const defaultRoomRate = useMemo(() => {
     if (form.tariffPlan && tariffByPlanMap[form.tariffPlan]) return tariffByPlanMap[form.tariffPlan];
     if (form.roomType && baseRateByRoomMap[form.roomType]) return baseRateByRoomMap[form.roomType];
     return 0;
   }, [form.tariffPlan, form.roomType, tariffByPlanMap, baseRateByRoomMap]);
+
+  const roomRate = rateOverride !== null ? rateOverride : defaultRoomRate;
 
   const totalAmount = nights * roomRate;
   const pendingAmount = Math.max(0, totalAmount - form.advancePaid);
@@ -694,6 +708,10 @@ export function NewReservationForm() {
             next.roomNumber = "";
           }
         }
+        setRateOverride(null);
+      }
+      if (field === "tariffPlan") {
+        setRateOverride(null);
       }
       if (field === "paymentMode" && !reservationPaymentModesNeedingExternalRef.has(String(value))) {
         next.externalReference = "";
@@ -857,6 +875,7 @@ export function NewReservationForm() {
       next.checkOut = "Check-out date must be after check-in date";
     }
     if (!form.roomType && !stayLocked) next.roomType = "Required";
+    if (!stayLocked && roomRate <= 0) next.roomRate = "Enter a rate per night";
     if (stayLocked) {
       delete next.checkIn;
       delete next.checkOut;
@@ -1424,6 +1443,38 @@ export function NewReservationForm() {
                   }}
                   onClear={() => update("tariffPlan", "")}
                 />
+              </FormField>
+              <FormField label="Rate per Night (₹)">
+                <TextInput
+                  className={inputClass}
+                  type="number"
+                  min={0}
+                  step={1}
+                  disabled={stayLocked}
+                  placeholder={
+                    defaultRoomRate > 0
+                      ? String(defaultRoomRate)
+                      : "Enter nightly rate"
+                  }
+                  value={roomRate > 0 ? roomRate : ""}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    if (raw === "") {
+                      setRateOverride(null);
+                    } else {
+                      setRateOverride(Math.max(0, Number(raw) || 0));
+                    }
+                    setErrors((prev) => {
+                      const next = { ...prev };
+                      delete next.roomRate;
+                      return next;
+                    });
+                    setSavedStatus(null);
+                  }}
+                />
+                {errors.roomRate && (
+                  <p className="text-xs text-red-500">{errors.roomRate}</p>
+                )}
               </FormField>
               <FormField label="Meal Plan">
                 <SearchSelect

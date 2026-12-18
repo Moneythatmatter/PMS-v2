@@ -763,7 +763,7 @@ export function ExtendStayView() {
 
       <FOPageHeader
         eyebrow="Front Office"
-        title="Extend Stay"
+        title="Amend Stay"
         badge={
           <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
             <Users className="h-4 w-4 text-emerald-600" />

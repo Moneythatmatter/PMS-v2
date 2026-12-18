@@ -362,7 +362,6 @@ export function RoomGuestsSection({
             </FormField>
             <FormField
               label="ID Proof Type"
-              required
               error={errors[`${guest.id}.idProofType`]}
             >
               <SearchSelect
@@ -378,7 +377,6 @@ export function RoomGuestsSection({
             </FormField>
             <FormField
               label="ID Document Number"
-              required
               error={errors[`${guest.id}.idNumber`]}
             >
               <TextInput

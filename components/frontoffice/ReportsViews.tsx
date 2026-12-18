@@ -44,7 +44,10 @@ type ListReportId = Exclude<ReportId, "night-audit">;
 
 export const REPORT_TYPE_OPTIONS: { id: ListReportId; label: string }[] = [
   { id: "arrival", label: "Daily Arrival" },
+  { id: "expected-arrival", label: "Expected Arrival" },
   { id: "departure", label: "Departure Report" },
+  { id: "expected-departure", label: "Expected Departure" },
+  { id: "in-house", label: "In-House Guests" },
   { id: "occupancy", label: "Occupancy Report" },
   { id: "revenue", label: "Revenue Report" },
   { id: "cashier", label: "Cashier Report" },
@@ -109,6 +112,57 @@ function buildCharts(type: ReportId, rows: ReportRow[]): ReportChartConfig[] {
           data: countBy(rows, "source"),
           valueFormat: "number",
           layout: "horizontal",
+        },
+      ];
+    case "expected-arrival":
+      return [
+        {
+          title: "Expected arrivals by status",
+          type: "pie",
+          data: countBy(rows, "status"),
+          valueFormat: "number",
+        },
+        {
+          title: "Arrivals by room type",
+          type: "bar",
+          data: countBy(rows, "roomType"),
+          valueFormat: "number",
+          layout: "horizontal",
+        },
+      ];
+    case "expected-departure":
+      return [
+        {
+          title: "Expected departures by status",
+          type: "pie",
+          data: countBy(rows, "status"),
+          valueFormat: "number",
+        },
+        {
+          title: "Outstanding balance",
+          type: "bar",
+          data: rows.slice(0, 12).map((r) => ({
+            name: String(r.guestName ?? r.roomNo ?? r.id),
+            value: parseMoney(r.balance),
+          })),
+          valueFormat: "currency",
+          layout: "horizontal",
+        },
+      ];
+    case "in-house":
+      return [
+        {
+          title: "In-house by room type",
+          type: "bar",
+          data: countBy(rows, "roomType"),
+          valueFormat: "number",
+          layout: "horizontal",
+        },
+        {
+          title: "Guests by booking type",
+          type: "pie",
+          data: countBy(rows, "bookingType"),
+          valueFormat: "number",
         },
       ];
     case "departure":
@@ -305,7 +359,10 @@ type Kpi = { label: string; value: string; hint: string; icon: LucideIcon };
 
 const REPORT_ICONS: Record<ListReportId, LucideIcon> = {
   arrival: CalendarCheck,
+  "expected-arrival": UserCheck,
   departure: LogOut,
+  "expected-departure": LogOut,
+  "in-house": Users,
   occupancy: BedDouble,
   revenue: TrendingUp,
   cashier: Wallet,
@@ -345,6 +402,38 @@ function buildKpis(type: ListReportId, rows: ReportRow[], summary: Record<string
         { label: "Confirmed", value: confirmed.toLocaleString("en-IN"), hint: `${pctOf(confirmed, n)}% of arrivals`, icon: CheckCircle2 },
         { label: "Pending", value: pending.toLocaleString("en-IN"), hint: pending ? "Needs follow-up" : "All clear", icon: AlertCircle },
         { label: "Top source", value: source.name, hint: source.value ? plural(source.value, "booking") : "No bookings", icon: Globe },
+      ];
+    }
+    case "expected-arrival": {
+      const confirmed = countWhere(rows, /confirm/i);
+      const reserved = countWhere(rows, /reserved/i);
+      const source = topBy(rows, "source");
+      return [
+        { label: "Expected", value: n.toLocaleString("en-IN"), hint: "Not yet checked in", icon: UserCheck },
+        { label: "Confirmed", value: confirmed.toLocaleString("en-IN"), hint: `${pctOf(confirmed, n)}% of expected`, icon: CheckCircle2 },
+        { label: "Reserved", value: reserved.toLocaleString("en-IN"), hint: reserved ? "Tentative holds" : "None", icon: AlertCircle },
+        { label: "Top source", value: source.name, hint: source.value ? plural(source.value, "booking") : "No bookings", icon: Globe },
+      ];
+    }
+    case "expected-departure": {
+      const balance = sumOf(rows, "balance");
+      const withBalance = rows.filter((r) => parseMoney(r.balance) > 0).length;
+      return [
+        { label: "Departures", value: n.toLocaleString("en-IN"), hint: "Still in-house", icon: LogOut },
+        { label: "Folio open", value: withBalance.toLocaleString("en-IN"), hint: withBalance ? "Balance due" : "All clear", icon: Wallet },
+        { label: "Outstanding", value: formatINR(balance), hint: "Total balance", icon: Banknote },
+        { label: "Rooms", value: plural(n, "room"), hint: "Guests leaving", icon: DoorOpen },
+      ];
+    }
+    case "in-house": {
+      const company = countWhere(rows, /company/i, "bookingType");
+      const balance = sumOf(rows, "balance");
+      const adults = rows.reduce((s, r) => s + parseMoney(r.adults), 0);
+      return [
+        { label: "In-house", value: n.toLocaleString("en-IN"), hint: "Active stays in period", icon: Users },
+        { label: "Adults", value: adults.toLocaleString("en-IN"), hint: adults ? "Guest count" : "No guests", icon: UserCheck },
+        { label: "Corporate", value: company.toLocaleString("en-IN"), hint: `${pctOf(company, n)}% company`, icon: Globe },
+        { label: "Outstanding", value: formatINR(balance), hint: "Open folios", icon: Wallet },
       ];
     }
     case "departure": {
@@ -482,7 +571,7 @@ function ReportListView({
     const q = search.trim().toLowerCase();
     return rows.filter((row) => {
       if (statusFilter !== "all") {
-        const tags = [row.status, row.band, row.group, row.segment, row.shiftBand];
+        const tags = [row.status, row.band, row.group, row.segment, row.shiftBand, row.bookingType];
         if (!tags.some((tag) => String(tag ?? "") === statusFilter)) return false;
       }
       if (!q) return true;
