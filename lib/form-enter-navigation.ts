@@ -114,6 +114,7 @@ export function handleDocumentEnterKeydown(event: KeyboardEvent): void {
   if (event.isComposing) return;
 
   const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
   if (!isEnterNavigationTarget(target)) return;
 
   const moved = focusNextField(target);
